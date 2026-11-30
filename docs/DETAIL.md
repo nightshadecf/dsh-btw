@@ -21,7 +21,7 @@ Remote apps gate slash commands on a hardcoded name list (`file`, `goal`, `plan`
 ## What happens
 
 1. The command starts a forked subagent, which the fork backend seeds with the parent session's completed turns.
-2. The child is renamed to `You are the btw agent. Task: <question>`. The Remote app renders an agent-list row by splitting exactly that shape, so the phone shows the question instead of a forked copy of the parent's title.
+2. The child is labeled with the question: the catalog `label` is the question text, which the Web subagents list and its chat tab use as the row title, and the child's session title is renamed to `You are the btw agent. Task: <question>`, which the Remote app splits into role and task.
 3. The child is told to answer from that transcript alone: no tools, no file access, no commands.
 4. The answer is returned as the command result. The Chat renders it as a command row in the transcript, written from the logged `command/run` and `command/done` events.
 

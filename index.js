@@ -91,12 +91,14 @@ async function ask(ctx, { agent, rawInput, signal }, quiet = false) {
   if (question === '') {
     return { kind: 'error', text: 'Usage: /btw <question>' }
   }
+  // The Web subagents list names a row by this label, so it carries the question.
+  const label = question.replace(/\s+/gu, ' ').slice(0, 120)
 
   let activation
   try {
     activation = await ctx.subagents.startActivation({
       provider: 'fork',
-      label: 'btw',
+      label,
       prompt: [{ type: 'text', text: `${INSTRUCTION}\n\nQuestion: ${question}` }],
       parent: agent,
       signal,
