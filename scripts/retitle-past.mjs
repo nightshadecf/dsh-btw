@@ -21,7 +21,7 @@
 import { readdirSync, readFileSync, writeFileSync, renameSync, copyFileSync, statSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { homedir } from 'node:os'
-import { zstdCompressSync, zstdDecompressSync } from 'node:zlib'
+import { constants as zlibConstants, zstdCompressSync, zstdDecompressSync } from 'node:zlib'
 
 /**
  * Marker the plugin puts between its instruction and the question. Matching this
@@ -97,7 +97,14 @@ function readSession(file) {
   return { header, events }
 }
 
-/** Append one accepted-title event and replace the log atomically. */
+/**
+ * Append one accepted-title event as a new zstd frame.
+ *
+ * The Host writes these logs as a multi-frame zstd stream, one frame per append
+ * batch, each frame carrying an XXH64 checksum. Re-compressing the whole file
+ * breaks the loader (a single checksum-less frame), so the new event must arrive
+ * exactly the way an append does: as its own frame, after the existing bytes.
+ */
 function appendTitle(file, events, title) {
   const lastSeq = events.reduce((max, event) => (Number.isSafeInteger(event?.seq) && event.seq > max ? event.seq : max), -1)
   const lastTime = events.reduce((max, event) => (Number.isFinite(event?.time) && event.time > max ? event.time : max), 0)
@@ -107,14 +114,16 @@ function appendTitle(file, events, title) {
     time: Math.max(Date.now(), lastTime + 1),
     data: { title, messageSeqs: [], source: { kind: 'user' } },
   }
-  const payload = [...events.map((item) => JSON.stringify(item)), JSON.stringify(event)].join('\n') + '\n'
-  const compressed = zstdCompressSync(Buffer.from(payload, 'utf8'))
+  const frame = zstdCompressSync(Buffer.from(JSON.stringify(event) + '\n', 'utf8'), {
+    params: { [zlibConstants.ZSTD_c_checksumFlag]: 1 },
+  })
+  const before = readFileSync(file)
   const backup = `${file}.bak-${Date.now()}`
   copyFileSync(file, backup)
   const temp = `${file}.tmp`
-  writeFileSync(temp, compressed, { mode: statSync(file).mode & 0o777 })
+  writeFileSync(temp, Buffer.concat([before, frame]), { mode: statSync(file).mode & 0o777 })
   renameSync(temp, file)
-  return { seq: event.seq, backup }
+  return { seq: event.seq, backup, frames: 1 }
 }
 
 function main() {
