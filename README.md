@@ -17,7 +17,7 @@ never see either. The answer appears as a collapsible Markdown card under the co
 | DSH Remote (phone app) | **`/export <question>`** |
 
 > **Phone: use `/export`, not `/btw`.**
-> The app only dispatches a fixed set of commands (`file`, `goal`, `plan`, `feedback`, `compact`,
+> DSH Remote ([liguobao/ds-harness-remote](https://github.com/liguobao/ds-harness-remote)) only dispatches a fixed set of commands (`file`, `goal`, `plan`, `feedback`, `compact`,
 > `export`). `/btw` is not one of them, so it would be sent to the model as an ordinary prompt. The
 > plugin registers `/export` as an alias, and its bundle patch frees that name by disabling the shipped
 > session-ZIP export.
@@ -44,7 +44,9 @@ the exchange out of the transcript.
 
 ## On the phone (DSH Remote)
 
-The phone app is a different client from the Web GUI:
+The phone app is a different client from the Web GUI. Its source lives at
+[liguobao/ds-harness-remote](https://github.com/liguobao/ds-harness-remote), and the behaviour below is
+what that client does:
 
 - **No card.** It renders a fixed set of row types — messages, tool activity, approvals, questions —
   with no command row and no plugin/slot system, so the `btw` card has nowhere to go. (The client half
