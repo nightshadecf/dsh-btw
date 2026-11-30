@@ -122,6 +122,7 @@ type `/btw <question>` and read it inline. Same session, same child, two present
 | `cordis.patch.yml` | Bundle patch: disables `session-log-download`, inserts this plugin |
 | `docs/DETAIL.md` | Behaviour notes, phone alias, limitations |
 | `scripts/retitle-past.mjs` | Offline migration that titles children created before the rename existed |
+| `scripts/relabel-past.mjs` | Offline migration that relabels old `subagent/catalog` entries in parent logs |
 
 ## Limitations
 
@@ -130,11 +131,12 @@ type `/btw <question>` and read it inline. Same session, same child, two present
 - **The child is not sandboxed.** It inherits the parent's composition (tools included); the
   no-tools rule is an instruction, not an enforcement boundary.
 - **The phone answer is one tap away**, by design: no inline card exists on that client.
-- **Old agents keep their old labels.** The label is written into the parent's append-only log when the
-  child is created, so only new runs get the question. Session titles can be migrated offline with
-  `scripts/retitle-past.mjs` (Host stopped, dry run first, every log backed up); that script appends a
-  checksummed zstd frame rather than recompressing the log, because the Host's JSONL store requires the
-  multi-frame layout.
+- **Old agents need a migration for their labels.** The catalog label is written into the parent's
+  log when the child is created, so only new runs get the question. With the Host stopped,
+  `scripts/retitle-past.mjs --write` titles the old children (append, one checksummed zstd frame) and
+  `scripts/relabel-past.mjs --write` rewrites the old `subagent/catalog` labels (only the affected
+  frames are recompressed; other frames are copied byte for byte). Both back up every log and force the
+  Host to rebuild the affected projection caches. Neither is safe with the Host running.
 
 ## License
 

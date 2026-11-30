@@ -18,84 +18,17 @@
  *   node retitle-past.mjs --root <dir>    # scan another sessions root
  */
 
-import { readdirSync, readFileSync, writeFileSync, renameSync, copyFileSync, statSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { copyFileSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { constants as zlibConstants, zstdCompressSync, zstdDecompressSync } from 'node:zlib'
-
-/**
- * Marker the plugin puts between its instruction and the question. Matching this
- * rather than the instruction text keeps the script working across instruction
- * edits, and across children created before or after one.
- */
-const QUESTION_MARKER = '\n\nQuestion: '
-
-/** Title shape the Remote app splits into a role line and a task line. */
-const TITLE_PREFIX = 'You are the btw agent. Task: '
-
-/** Longest question text kept in the title. */
-const MAX_TASK_CHARS = 200
-
-const SESSION_LOG = /^session\.v\d+\.jsonl\.zstd$/
-
-/** Collapse whitespace so the title stays a single line the app can split. */
-function normalizeTask(text) {
-  return text.replace(/\s+/gu, ' ').trim()
-}
-
-/** Concatenated text blocks of a message event. */
-function textOf(record) {
-  const content = Array.isArray(record?.data?.content) ? record.data.content : []
-  return content
-    .filter((block) => block !== null && typeof block === 'object' && block.type === 'text')
-    .map((block) => block.text)
-    .filter((text) => typeof text === 'string')
-    .join('')
-}
-
-/**
- * The side question of one child: the last user message that carries the
- * plugin's `Question:` marker, cut after it.
- */
-function questionOf(events) {
-  let question = ''
-  for (const event of events) {
-    if (event?.type !== 'user/message') continue
-    const text = textOf(event)
-    const at = text.lastIndexOf(QUESTION_MARKER)
-    if (at === -1) continue
-    question = normalizeTask(text.slice(at + QUESTION_MARKER.length))
-  }
-  return question
-}
-
-/** Every session log under `root`, depth-first. */
-function sessionLogs(root) {
-  const found = []
-  const walk = (dir) => {
-    let entries
-    try {
-      entries = readdirSync(dir, { withFileTypes: true })
-    } catch {
-      return
-    }
-    for (const entry of entries) {
-      const path = join(dir, entry.name)
-      if (entry.isDirectory()) walk(path)
-      else if (entry.isFile() && SESSION_LOG.test(entry.name)) found.push(path)
-    }
-  }
-  walk(root)
-  return found
-}
-
-/** Parse one compressed session log into its header and events. */
-function readSession(file) {
-  const lines = zstdDecompressSync(readFileSync(file)).toString('utf8').split('\n').filter(Boolean)
-  const header = JSON.parse(lines[0])
-  const events = lines.slice(1).map((line) => JSON.parse(line))
-  return { header, events }
-}
+import { join } from 'node:path'
+import { constants as zlibConstants, zstdCompressSync } from 'node:zlib'
+import {
+  MAX_TASK_CHARS,
+  TITLE_PREFIX,
+  questionOf,
+  readSession,
+  sessionLogs,
+} from './lib/sessions.mjs'
 
 /**
  * Append one accepted-title event as a new zstd frame.
