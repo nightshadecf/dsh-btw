@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Aside question",
+    "description": "Adds /btw, a side question about ongoing work whose question and answer never enter the conversation.",
+    "detail": "docs/DETAIL.md"
+  }
+}

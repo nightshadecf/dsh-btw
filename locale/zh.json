@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "旁问",
+    "description": "添加 /btw 斜杠命令，就当前工作进行旁问，问题和回答都不会进入对话记录。",
+    "detail": "docs/DETAIL.md"
+  }
+}
