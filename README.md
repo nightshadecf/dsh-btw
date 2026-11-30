@@ -138,4 +138,4 @@ type `/btw <question>` and read it inline. Same session, same child, two present
 
 ## License
 
-No license yet — add one before reusing this outside your own setup.
+[MIT](LICENSE) © nightshadecf

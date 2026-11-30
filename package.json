@@ -2,6 +2,7 @@
   "name": "@local/dsh-btw",
   "version": "1.2.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Side-question slash command for DeepSeek Harness",
   "exports": {
