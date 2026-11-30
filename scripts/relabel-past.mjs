@@ -23,7 +23,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { constants as zlibConstants, zstdCompressSync, zstdDecompressSync } from 'node:zlib'
 import {
-  MAX_TASK_CHARS,
+  labelFor,
   questionOf,
   readSession,
   sessionLogs,
@@ -73,7 +73,7 @@ function relabel(events, questions) {
     if (event?.type !== 'subagent/catalog') continue
     const question = questions.get(event.data?.childId)
     if (question === undefined) continue
-    const label = question.slice(0, MAX_TASK_CHARS)
+    const label = labelFor(question)
     if (event.data.label === label) continue
     changed.set(index, { before: event.data.label, after: label })
   }

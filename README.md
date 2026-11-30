@@ -40,7 +40,8 @@ the exchange out of the transcript.
 4. The answer returns as the command result. The Web card is built from the durable `command/run` and
    `command/done` events, which are *not* model messages, so it survives reloads without polluting
    context.
-5. The child is labeled and titled with the question, so it is identifiable wherever agents are listed.
+5. The child is labeled with the question (`[btw] <question>` in the Web subagents list) and titled with it
+   for the Remote app, so it is identifiable wherever agents are listed.
 
 ## On the phone (DSH Remote)
 

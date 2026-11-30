@@ -22,6 +22,14 @@ export const TITLE_PREFIX = 'You are the btw agent. Task: '
 /** Longest question text kept in a title or catalog label. */
 export const MAX_TASK_CHARS = 200
 
+/** Tag the Web subagents list shows in front of a side question (keep in sync with index.js). */
+export const LABEL_PREFIX = '[btw] '
+
+/** Catalog label for one question: tag plus the question. */
+export function labelFor(question) {
+  return LABEL_PREFIX + question.slice(0, MAX_TASK_CHARS)
+}
+
 const SESSION_LOG = /^session\.v\d+\.jsonl\.zstd$/
 
 /** Collapse whitespace so a title stays one line the app can split. */

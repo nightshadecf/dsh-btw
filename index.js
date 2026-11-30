@@ -91,8 +91,8 @@ async function ask(ctx, { agent, rawInput, signal }, quiet = false) {
   if (question === '') {
     return { kind: 'error', text: 'Usage: /btw <question>' }
   }
-  // The Web subagents list names a row by this label, so it carries the question.
-  const label = question.replace(/\s+/gu, ' ').slice(0, 120)
+  // The Web subagents list names a row by this label: a short tag plus the question.
+  const label = `[btw] ${question.replace(/\s+/gu, ' ').slice(0, 120)}`
 
   let activation
   try {
