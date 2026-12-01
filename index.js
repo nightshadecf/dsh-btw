@@ -79,46 +79,43 @@ function labelChild(ctx, childId, question) {
 }
 
 /**
- * Ask one side question and answer it out of band.
+ * Ask one side question without holding the command open.
  *
- * The command settles immediately with empty text: the composer waits for the
- * command RPC, so awaiting the child here would freeze it for the whole answer.
- * When the child finishes, [`complete`] appends a second `command/done` for the
- * same command id, which updates the row in place on every client — and is not a
- * message, so nothing enters the model's context. Empty text also keeps the
- * Remote app from raising its result dialog.
+ * The composer waits for the command RPC, and admitting a fork child means
+ * copying the parent's log — seconds on a long session. So nothing is awaited
+ * here: [`run`] does the work and appends a `command/done` for this same command
+ * id when the answer lands, which updates the row in place on every client. That
+ * event is log-only, not a message, so nothing enters the model's context, and
+ * the empty immediate result keeps the Remote app from raising its dialog.
  */
-async function ask(ctx, { agent, rawInput, signal, commandId }) {
+async function ask(ctx, { agent, rawInput, commandId }) {
   const question = rawInput.trim()
   if (question === '') {
     return { kind: 'error', text: 'Usage: /btw <question>' }
   }
-  // The Web subagents list names a row by this label: a short tag plus the question.
-  const label = `[btw] ${question.replace(/\s+/gu, ' ').slice(0, 120)}`
+  void run(ctx, agent, question, commandId)
+  return { kind: 'success', text: '' }
+}
 
+/** Admit the child, wait for its answer, then record it on the command row. */
+async function run(ctx, agent, question, commandId) {
+  // The command request is already settled, so its signal no longer describes
+  // this run; a fresh controller keeps the child alive until we dispose it.
+  const controller = new AbortController()
+  let outcome = { kind: 'error', text: 'The side question failed.' }
   let activation
   try {
     activation = await ctx.subagents.startActivation({
       provider: 'fork',
-      label,
+      label: `[btw] ${question.replace(/\s+/gu, ' ').slice(0, 120)}`,
       prompt: [{ type: 'text', text: `${INSTRUCTION}\n\nQuestion: ${question}` }],
       parent: agent,
-      signal,
+      signal: controller.signal,
       delivery: 'caller',
     })
-  } catch (error) {
-    return { kind: 'error', text: `btw: ${describe(error)}` }
-  }
 
-  labelChild(ctx, activation.childId, question)
-  void complete(ctx, agent, activation, commandId)
-  return { kind: 'success', text: '' }
-}
+    labelChild(ctx, activation.childId, question)
 
-/** Wait for the child, then fold its answer into the command row. */
-async function complete(ctx, agent, activation, commandId) {
-  let outcome = { kind: 'error', text: 'The side question failed.' }
-  try {
     const result = await activation.result
     const answer = textOf(result.output)
     if (result.stopReason === 'aborted') {
@@ -133,10 +130,10 @@ async function complete(ctx, agent, activation, commandId) {
   } catch (error) {
     outcome = { kind: 'error', text: `btw: ${describe(error)}` }
   } finally {
-    await activation.dispose().catch(() => {})
+    if (activation !== undefined) await activation.dispose().catch(() => {})
   }
 
-  // The plane logs its own empty `command/done` when this handler settles; wait for
+  // The plane logs its own empty `command/done` when the handler settles; wait for
   // it so the answer never lands first and gets overwritten by that empty result.
   await settled(agent.session, commandId)
   try {
