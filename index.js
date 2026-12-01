@@ -79,14 +79,16 @@ function labelChild(ctx, childId, question) {
 }
 
 /**
- * Run one side question and return its text as the command result.
+ * Ask one side question and answer it out of band.
  *
- * `quiet` suppresses that text: the Remote app turns any non-empty result into a
- * native alert dialog, and on the phone the answer is already readable in the
- * child agent's transcript, which the app lists. The command lifecycle still
- * pairs a success, so nothing is reported as failed.
+ * The command settles immediately with empty text: the composer waits for the
+ * command RPC, so awaiting the child here would freeze it for the whole answer.
+ * When the child finishes, [`complete`] appends a second `command/done` for the
+ * same command id, which updates the row in place on every client — and is not a
+ * message, so nothing enters the model's context. Empty text also keeps the
+ * Remote app from raising its result dialog.
  */
-async function ask(ctx, { agent, rawInput, signal }, quiet = false) {
+async function ask(ctx, { agent, rawInput, signal, commandId }) {
   const question = rawInput.trim()
   if (question === '') {
     return { kind: 'error', text: 'Usage: /btw <question>' }
@@ -104,41 +106,52 @@ async function ask(ctx, { agent, rawInput, signal }, quiet = false) {
       signal,
       delivery: 'caller',
     })
-
-    labelChild(ctx, activation.childId, question)
-
-    const result = await activation.result
-    if (result.stopReason === 'aborted') {
-      return { kind: 'error', text: 'The side question was cancelled.' }
-    }
-
-    const answer = textOf(result.output)
-    if (answer !== '') return { kind: 'success', text: quiet ? '' : answer }
-    if (typeof result.diagnostic === 'string' && result.diagnostic !== '') {
-      return { kind: 'error', text: result.diagnostic }
-    }
-    return {
-      kind: 'error',
-      text: `The side question ended without an answer (${result.stopReason}).`,
-    }
   } catch (error) {
     return { kind: 'error', text: `btw: ${describe(error)}` }
+  }
+
+  labelChild(ctx, activation.childId, question)
+  void complete(ctx, agent, activation, commandId)
+  return { kind: 'success', text: '' }
+}
+
+/** Wait for the child, then fold its answer into the command row. */
+async function complete(ctx, agent, activation, commandId) {
+  let outcome = { kind: 'error', text: 'The side question failed.' }
+  try {
+    const result = await activation.result
+    const answer = textOf(result.output)
+    if (result.stopReason === 'aborted') {
+      outcome = { kind: 'error', text: 'The side question was cancelled.' }
+    } else if (answer !== '') {
+      outcome = { kind: 'success', text: answer }
+    } else if (typeof result.diagnostic === 'string' && result.diagnostic !== '') {
+      outcome = { kind: 'error', text: result.diagnostic }
+    } else {
+      outcome = { kind: 'error', text: `The side question ended without an answer (${result.stopReason}).` }
+    }
+  } catch (error) {
+    outcome = { kind: 'error', text: `btw: ${describe(error)}` }
   } finally {
-    if (activation !== undefined) await activation.dispose().catch(() => {})
+    await activation.dispose().catch(() => {})
+  }
+
+  try {
+    agent.session.append('command/done', { commandId, kind: outcome.kind, text: outcome.text })
+  } catch (error) {
+    ctx.logger?.warn?.(`btw: could not record the answer: ${describe(error)}`)
   }
 }
 
 /** Register one name, keeping a hostile duplicate from unloading the plugin. */
 function mount(ctx, commandName) {
-  // The phone alias answers silently; `/btw` keeps the text for the Web card.
-  const quiet = commandName !== 'btw'
   try {
     ctx.effect(() =>
       ctx.commands.register({
         name: commandName,
         description: 'Ask a side question about this session; the answer stays out of the conversation',
         input: { hint: 'your side question' },
-        handler: (invocation) => ask(ctx, invocation, quiet),
+        handler: (invocation) => ask(ctx, invocation),
       }),
     )
   } catch (error) {

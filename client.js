@@ -22,17 +22,16 @@ window.__ModuleLoader__.load({
       const text = outcome && typeof outcome.text === 'string' ? outcome.text : ''
       const running = outcome === null || outcome === undefined
       const failed = outcome !== null && outcome !== undefined && outcome.kind === 'error'
-      // A quiet success (the phone alias) carries no text; the answer lives in the child agent.
-      const quiet = !running && !failed && text.trim() === ''
+      // The command settles before the answer exists: empty text means the child is
+      // still working, and a later `command/done` fills this same card.
+      const pending = running || (!failed && text.trim() === '')
       const question = typeof node.args === 'string' ? node.args.trim() : ''
 
       const toggle = React.useCallback(() => setExpanded(value => !value), [])
 
       let body
-      if (running) {
+      if (pending) {
         body = h('div', { style: { opacity: 0.6, fontSize: 13 } }, 'Asking…')
-      } else if (quiet) {
-        body = h('div', { style: { opacity: 0.6, fontSize: 13 } }, 'Answered silently — read it in this session’s btw agent.')
       } else if (MarkdownText != null && !failed) {
         // MarkdownText is a React.memo component — an object, not a function.
         // Test presence, not typeof.

@@ -37,9 +37,9 @@ the exchange out of the transcript.
    in-flight turn is never included).
 3. The child answers from that transcript only — no tools, no files, no shell — and says so in one
    sentence when the answer is not there.
-4. The answer returns as the command result. The Web card is built from the durable `command/run` and
-   `command/done` events, which are *not* model messages, so it survives reloads without polluting
-   context.
+4. The command settles immediately, so the composer stays usable while the child works. When the answer
+   lands, the plugin appends a second `command/done` for the same command id and the card fills in. Both
+   events are log-only, not model messages, so the card survives reloads without polluting context.
 5. The child is labeled with the question (`[btw] <question>` in the Web subagents list) and titled with it
    for the Remote app, so it is identifiable wherever agents are listed.
 
@@ -55,7 +55,7 @@ what that client does:
 - **The answer is in the agents panel.** The child is a continuable subagent, listed under the app's
   agents button; opening it shows the full answer as Markdown.
 - **No popup.** The app raises a native dialog for *any* non-empty command result, so `/export` returns
-  empty text: the command succeeds silently and you read the answer in the agent. Errors still surface.
+  empty text: the command succeeds silently and you read the answer in the agent as it lands.
 - **Rows are identifiable.** Each child is titled `You are the btw agent. Task: <question>`, which the
   app splits into a role line and a task line, so the agents panel shows your question instead of every
   row reading the same.
