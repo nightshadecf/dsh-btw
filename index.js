@@ -136,10 +136,31 @@ async function complete(ctx, agent, activation, commandId) {
     await activation.dispose().catch(() => {})
   }
 
+  // The plane logs its own empty `command/done` when this handler settles; wait for
+  // it so the answer never lands first and gets overwritten by that empty result.
+  await settled(agent.session, commandId)
   try {
     agent.session.append('command/done', { commandId, kind: outcome.kind, text: outcome.text })
   } catch (error) {
     ctx.logger?.warn?.(`btw: could not record the answer: ${describe(error)}`)
+  }
+}
+
+/**
+ * Wait for the command plane's own `command/done` for this run.
+ * Gives up after about two seconds and lets the answer append anyway.
+ */
+async function settled(session, commandId) {
+  try {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const done = session.snapshotEvents().some(
+        (event) => event.type === 'command/done' && event.data?.commandId === commandId,
+      )
+      if (done) return
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+  } catch {
+    // A session that cannot be read here still gets the answer appended below.
   }
 }
 
