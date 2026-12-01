@@ -60,6 +60,10 @@ what that client does:
   app splits into a role line and a task line, so the agents panel shows your question instead of every
   row reading the same.
 
+<p align="center">
+  <img src="docs/subagents.png" width="440" alt="DSH Remote agents panel: three btw agents, each showing its question">
+</p>
+
 ## Install
 
 The package is a DSH bundle (a Host plugin plus a Web client plugin).
